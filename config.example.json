@@ -1,0 +1,19 @@
+{
+  "sites": {
+    "fresh": {
+      "wpPath": "/Users/yourname/Sites/fresh",
+      "pluginsPath": "/Users/yourname/Dev/Plugins"
+    },
+    "testing": {
+      "wpPath": "/Users/yourname/Sites/testing",
+      "pluginsPath": "/Users/yourname/Dev/Plugins"
+    },
+    "staging": {
+      "wpPath": "/Users/yourname/Sites/staging",
+      "pluginsPath": "/Users/yourname/Sites/staging/wp-content/plugins"
+    }
+  },
+  "activeSite": "fresh",
+  "wpCliPath": "/usr/local/bin/wp",
+  "phpPath": "php"
+}
