@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What This Is
 
-**fluent-dev-mcp** is an MCP (Model Context Protocol) server that gives Claude Code direct access to WordPress and the Fluent plugin ecosystem — database queries, WP-CLI, error logs, and write operations.
+**fluent-dev-mcp** is an MCP (Model Context Protocol) server that gives Claude Code direct access to WordPress and the Fluent plugin ecosystem — database queries, WP-CLI, error logs, PHP evaluation, pre-review checks, and write operations.
 
 ## Run / Test
 
@@ -22,7 +22,7 @@ Config sources (priority order): CLI args → env vars → `.env` file → `conf
 ```
 server.js           ← Entry point, registers all tool modules
 lib/wp.js           ← Shared: wpCli(), dbQuery(), escSql(), escShellArg(), table prefix helpers
-lib/core/           ← WordPress core: wp_cli, wp_db_query, wp_error_log, wp_cron, wp_site_info, wp_plugin_info, wp_switch_site
+lib/core/           ← WordPress core: wp_cli, wp_db_query, wp_error_log, wp_cron, wp_site_info, wp_plugin_info, wp_switch_site, wp_eval, wp_eval_unsafe
 lib/fluentform/     ← FluentForm: ff_forms, ff_submissions, ff_payments, ff_integrations, ff_analytics, ff_logs
 lib/community/      ← Fluent Community: fcom_spaces, fcom_feeds, fcom_members, fcom_courses, fcom_notifications
 lib/player/         ← Fluent Player: fp_media, fp_analytics
@@ -31,7 +31,8 @@ lib/crm/            ← FluentCRM: fcrm_contacts, fcrm_campaigns, fcrm_automatio
 lib/smtp/           ← Fluent SMTP: fsmtp_emails
 lib/cross/          ← Cross-plugin: fluent_user_360, fluent_integrations_status, fluent_cart_community_sync, fluent_revenue_report, fluent_license_status, fluent_form_to_cart, fcom_media
 lib/dev/            ← Developer: fluent_hooks, fluent_tables, fluent_audit, fluent_config
-lib/write/          ← Write operations: ff_write, ff_pro_write, fp_write, fcart_write, fcom_write
+lib/*/write/        ← Feature-specific write operations such as ff_form_write, fp_media_write, fcart_order_write, acf_post_write
+lib/community/write/ ← Community writes: fcom_post_create, fcom_post_write, fcom_space_write, fcom_member_write
 ```
 
 ## Key Patterns

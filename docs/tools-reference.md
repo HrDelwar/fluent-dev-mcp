@@ -1,517 +1,230 @@
 # Tools Reference
 
-Complete reference for all 53 tools and 65+ actions.
+Complete inventory of the 74 MCP tools registered by `server.js`.
+
+Use [write-tools.md](./write-tools.md) for write-focused examples and [setup.md](./setup.md) for installation.
 
 ---
 
-## Core Tools
+## Core Tools (10)
 
-### `wp_cli`
-Run any WP-CLI command against the active WordPress site.
+| Tool | Purpose |
+|------|---------|
+| `wp_cli` | Run allowed WP-CLI commands against the active site. Destructive commands are blocked. |
+| `wp_db_query` | Run read-only SQL: `SELECT`, `SHOW`, `DESCRIBE`, or `EXPLAIN`. |
+| `wp_error_log` | Read `debug.log` with optional line count and filter. |
+| `wp_error_log_write` | Write a marker message to `debug.log`; requires `confirm: true`. |
+| `wp_cron` | List or run WordPress cron events. |
+| `wp_site_info` | Show active site, available configured sites, WordPress version, and plugin info. |
+| `wp_switch_site` | Switch the active site when using multi-site `config.json`. |
+| `wp_plugin_info` | Inspect plugin status, files, hooks, and routes. |
+| `wp_eval` | Run read-only PHP expressions in WordPress context. |
+| `wp_eval_unsafe` | Run unrestricted PHP in WordPress context; requires `confirm: true`. |
 
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `command` | string | yes | WP-CLI command without "wp" prefix |
+Examples:
 
-**Blocked commands:** `eval`, `eval-file`, `db drop`, `db reset`, `db export`, `db import`, `db create`, `site empty`, `site delete`, `plugin install/delete/activate/deactivate`, `theme install/delete`, `core update/download`, `user delete/create`, `option update/delete/add`, `post delete/update/create`, `search-replace`
-
-**Examples:**
 ```
 wp_cli(command: "plugin list --format=json")
-wp_cli(command: "option get siteurl")
-wp_cli(command: "cache flush")
-wp_cli(command: "user list --role=administrator --format=table")
+wp_db_query(sql: "SELECT COUNT(*) FROM {prefix}posts")
+wp_eval(code: "get_option(\"siteurl\")")
+wp_eval_unsafe(code: "update_option(\"mcp_test\", \"yes\"); echo get_option(\"mcp_test\");", confirm: true)
 ```
 
 ---
 
-### `wp_db_query`
-Run read-only SQL queries. No semicolons allowed (prevents stacked queries).
+## FluentForm Tools (15)
 
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `sql` | string | yes | SELECT, SHOW, DESCRIBE, or EXPLAIN query |
+### Read And Diagnostic
 
-**Examples:**
+| Tool | Main Actions |
+|------|--------------|
+| `ff_forms` | `list`, `fields`, `settings`, `notifications`, `stats` |
+| `ff_submissions` | `list`, `detail`, `search`, `count_by_status` |
+| `ff_payments` | `transactions`, `subscriptions`, `order_items`, `failed`, `by_submission` |
+| `ff_integrations` | `list`, `feeds`, `global_settings` |
+| `ff_analytics` | `form_views`, `submissions_over_time`, `conversion_rates`, `top_forms` |
+| `ff_logs` | `recent`, `errors`, `by_form`, `scheduled_actions` |
+| `ff_permissions` | Permission and role inspection for FluentForm access. |
+| `ff_security` | Live security verification for BOLA/IDOR, permission gaps, and data exposure. |
+
+### Write-Capable
+
+| Tool | Main Actions |
+|------|--------------|
+| `ff_form_write` | `create`, `create_with_fields`, `create_post_form`, `update_title`, `update_fields`, `duplicate`, `delete` |
+| `ff_submission_write` | `create`, `update_status`, `update_response`, `delete`, `bulk_create`, `bulk_delete` |
+| `ff_notification_write` | `add`, `update`, `delete`, `test_trigger` |
+| `ff_post_feed_write` | `add`, `update`, `delete`, `add_acf_mapping`, `remove_acf_mapping` |
+| `ff_payment_write` | `create_transaction`, `update_transaction`, `create_subscription`, `update_subscription`, `simulate_webhook` |
+| `ff_integration_write` | `add_feed`, `delete_feed` |
+| `ff_meta_write` | `update`, `delete`, `add_confirmation`, `reset_analytics`, `update_scheduled_action` |
+
+Examples:
+
 ```
-wp_db_query(sql: "SELECT COUNT(*) FROM wp_posts WHERE post_type = 'page'")
-wp_db_query(sql: "SHOW TABLES LIKE '%fluent%'")
-wp_db_query(sql: "DESCRIBE wp_fluentform_forms")
-```
-
----
-
-### `wp_error_log`
-Read WordPress debug.log with optional filtering.
-
-| Param | Type | Default | Description |
-|-------|------|---------|-------------|
-| `lines` | number | 50 | Lines from end of file |
-| `filter` | string | — | Grep filter (case-insensitive) |
-
-**Examples:**
-```
-wp_error_log(lines: 100, filter: "Fatal")
-wp_error_log(filter: "fluentform")
-wp_error_log(lines: 200, filter: "payment")
-```
-
----
-
-### `wp_cron`
-List or run WordPress cron events.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `list` or `run` |
-| `hook` | string | for run | Hook name to execute |
-
----
-
-### `wp_site_info`
-Show active site details, available sites for switching, URL, WP version, active plugins. No parameters.
-
----
-
-### `wp_switch_site`
-Switch the active WordPress site mid-session. Requires `config.json` with multiple sites.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `site` | string | yes | Site name from config.json |
-
-**Examples:**
-```
-wp_switch_site(site: "testing")
-wp_switch_site(site: "staging")
-wp_switch_site(site: "fresh")
-```
-
-After switching, all tools (queries, WP-CLI, error logs) operate on the new site. Table prefix is re-detected automatically.
-
----
-
-### `wp_plugin_info`
-Get plugin details.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `plugin` | string | yes | Plugin directory name |
-| `action` | enum | yes | `status`, `files`, `hooks`, `routes` |
-
----
-
-## FluentForm Tools
-
-### `ff_forms`
-Query forms with submission counts, fields, settings, notifications.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `list`, `fields`, `settings`, `notifications`, `stats` |
-| `form_id` | number | for fields/settings/notifications | Form ID |
-| `limit` | number | no | Default 25 |
-
-**Examples:**
-```
-ff_forms(action: "list")
-ff_forms(action: "fields", form_id: 1706)
-ff_forms(action: "stats")
-ff_forms(action: "notifications", form_id: 1706)
-```
-
----
-
-### `ff_submissions`
-Query submissions with search, date filtering, status counts.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `list`, `detail`, `search`, `count_by_status` |
-| `form_id` | number | for list/count_by_status | Form ID |
-| `submission_id` | number | for detail | Submission ID |
-| `status` | string | no | `unread`, `read`, `trashed`, `favourites` |
-| `search` | string | for search action | Text to find in response JSON |
-| `date_from` | string | no | YYYY-MM-DD |
-| `date_to` | string | no | YYYY-MM-DD |
-| `limit` | number | no | Default 20 |
-
-**Examples:**
-```
-ff_submissions(action: "list", form_id: 1706)
+ff_forms(action: "list", limit: 10)
 ff_submissions(action: "detail", submission_id: 450)
-ff_submissions(action: "search", search: "john@example.com")
-ff_submissions(action: "count_by_status", form_id: 1706)
-ff_submissions(action: "list", form_id: 1706, status: "unread", date_from: "2026-03-01")
+ff_form_write(action: "create_with_fields", template: "contact", title: "Team Test Form", confirm: true)
 ```
 
 ---
 
-### `ff_payments`
-Query payment transactions, subscriptions, order items.
+## Fluent Community Tools (9)
 
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `transactions`, `subscriptions`, `order_items`, `failed`, `by_submission` |
-| `form_id` | number | no | Filter by form |
-| `submission_id` | number | for by_submission | Submission ID |
-| `limit` | number | no | Default 20 |
+| Tool | Purpose / Main Actions |
+|------|------------------------|
+| `fcom_spaces` | `list`, `detail`, `members`, `courses` |
+| `fcom_feeds` | `list`, `detail`, `engagement`, `by_user`, `moderation` |
+| `fcom_members` | `list`, `profile`, `activity`, `spaces` |
+| `fcom_courses` | `list`, `enrollments`, `progress`, `completion_stats` |
+| `fcom_notifications` | `recent`, `by_user`, `unread_counts` |
+| `fcom_post_create` | Create a feed post with optional media embed. |
+| `fcom_post_write` | `update_status`, `delete` |
+| `fcom_space_write` | `update_status` |
+| `fcom_member_write` | `add_to_space`, `remove_from_space` |
 
-**Examples:**
+Examples:
+
 ```
-ff_payments(action: "transactions", form_id: 1694)
-ff_payments(action: "failed")
-ff_payments(action: "by_submission", submission_id: 450)
+fcom_spaces(action: "list")
+fcom_feeds(action: "moderation", limit: 20)
+fcom_member_write(action: "add_to_space", space_id: 1, user_id: 5, role: "member", confirm: true)
 ```
 
 ---
 
-### `ff_integrations`
-Inspect per-form integration feeds and global settings.
+## Fluent Player Tools (4)
 
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `list`, `feeds`, `global_settings` |
-| `form_id` | number | for list/feeds | Form ID |
+| Tool | Purpose / Main Actions |
+|------|------------------------|
+| `fp_media` | `list`, `detail`, `presets`, `by_type` |
+| `fp_analytics` | `views`, `email_collections`, `top_videos`, `by_video` |
+| `fp_media_write` | `create`, `update_source`, `update_meta`, `delete_meta`, `create_preset`, `add_layer`, `create_email_collection` |
+| `fp_analytics_write` | `clear_visits` |
 
----
+Examples:
 
-### `ff_analytics`
-Form views, submission trends, conversion rates.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `form_views`, `submissions_over_time`, `conversion_rates`, `top_forms` |
-| `form_id` | number | for form_views | Form ID |
-| `days` | number | no | Lookback period, default 30 |
-| `limit` | number | no | Default 10 |
+```
+fp_media(action: "list", limit: 10)
+fp_analytics(action: "by_video", media_id: 100)
+fp_media_write(action: "update_source", media_id: 100, source_url: "https://example.com/video.mp4", source_type: "html5", confirm: true)
+```
 
 ---
 
-### `ff_logs`
-Application logs, errors, scheduled actions.
+## Fluent Cart Tools (8)
 
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `recent`, `errors`, `by_form`, `scheduled_actions` |
-| `form_id` | number | for by_form/scheduled_actions | Form ID |
-| `component` | string | no | Filter: `notification`, `payment`, etc. |
-| `limit` | number | no | Default 30 |
+| Tool | Purpose / Main Actions |
+|------|------------------------|
+| `fcart_orders` | `list`, `detail`, `by_customer`, `refunds`, `recent_failed` |
+| `fcart_products` | `list`, `detail`, `variations`, `downloads`, `top_selling` |
+| `fcart_customers` | `list`, `detail`, `top_by_value`, `search` |
+| `fcart_subscriptions` | `list`, `detail`, `expiring_soon`, `failed`, `by_customer` |
+| `fcart_analytics` | `revenue`, `revenue_by_day`, `coupon_usage`, `abandoned_carts` |
+| `fcart_order_write` | `update_status`, `add_note` |
+| `fcart_product_write` | `update_stock` |
+| `fcart_customer_write` | `update_status` |
 
----
+Examples:
 
-## Fluent Community Tools
-
-### `fcom_spaces`
-Query spaces with member counts, details, course listing.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `list`, `detail`, `members`, `courses` |
-| `space_id` | number | for detail/members | Space ID |
-| `limit` | number | no | Default 25 |
+```
+fcart_orders(action: "detail", order_id: 847)
+fcart_analytics(action: "revenue", days: 30)
+fcart_order_write(action: "add_note", order_id: 25, note: "Checked by MCP", confirm: true)
+```
 
 ---
 
-### `fcom_feeds`
-Query posts/feeds, engagement stats, moderation queue.
+## FluentCRM Tools (3)
 
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `list`, `detail`, `engagement`, `by_user`, `moderation` |
-| `space_id` | number | no | Filter by space |
-| `post_id` | number | for detail/engagement | Post ID |
-| `user_id` | number | for by_user | User ID |
-| `limit` | number | no | Default 20 |
+| Tool | Purpose / Main Actions |
+|------|------------------------|
+| `fcrm_contacts` | `list`, `detail`, `search`, `by_tag`, `by_list`, `notes`, `tags`, `lists` |
+| `fcrm_campaigns` | `list`, `detail`, `emails`, `failed_emails`, `stats` |
+| `fcrm_automations` | `list`, `detail`, `subscribers`, `metrics` |
 
 ---
 
-### `fcom_members`
-Query members with profiles, activity, space memberships.
+## Fluent SMTP Tools (1)
 
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `list`, `profile`, `activity`, `spaces` |
-| `user_id` | number | for profile/activity/spaces | User ID |
-| `search` | string | no | Search by name or email |
-| `limit` | number | no | Default 25 |
+| Tool | Purpose / Main Actions |
+|------|------------------------|
+| `fsmtp_emails` | `recent`, `failed`, `by_to`, `by_subject`, `stats` |
 
 ---
 
-### `fcom_courses`
-Course enrollment, progress, completion stats.
+## Cross-Plugin Tools (7)
 
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `list`, `enrollments`, `progress`, `completion_stats` |
-| `space_id` | number | for enrollments/completion_stats | Course space ID |
-| `user_id` | number | for progress | User ID |
-| `limit` | number | no | Default 25 |
+| Tool | Purpose |
+|------|---------|
+| `fluent_user_360` | Unified user view across WordPress, FluentForm, Community, Cart, Player, and CRM data. |
+| `fluent_integrations_status` | Detect active Fluent plugins and versions. |
+| `fluent_cart_community_sync` | Inspect Cart to Community paywall and enrollment sync. |
+| `fluent_revenue_report` | Combine FluentForm payment and Fluent Cart revenue. |
+| `fluent_license_status` | Check pro plugin license status. |
+| `fluent_form_to_cart` | Trace form submissions to cart orders by submission ID or email. |
+| `fcom_media` | Inspect Community media by user, type, recency, and storage stats. |
 
----
+Examples:
 
-### `fcom_notifications`
-Notification queue, delivery status, unread counts.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `recent`, `by_user`, `unread_counts` |
-| `user_id` | number | for by_user | User ID |
-| `limit` | number | no | Default 25 |
-
----
-
-## Fluent Player Tools
-
-### `fp_media`
-Query videos/audio, presets, filter by type.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `list`, `detail`, `presets`, `by_type` |
-| `media_id` | number | for detail | Media post ID |
-| `type` | string | for by_type | `video` or `audio` |
-| `limit` | number | no | Default 25 |
+```
+fluent_user_360(user_id: 1)
+fluent_revenue_report(days: 30)
+fluent_form_to_cart(email: "customer@example.com")
+```
 
 ---
 
-### `fp_analytics`
-Video views, email collections, top content.
+## ACF Tools (6)
 
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `views`, `email_collections`, `top_videos`, `by_video` |
-| `media_id` | number | for by_video | Media ID |
-| `days` | number | no | Default 30 |
-| `limit` | number | no | Default 20 |
+| Tool | Purpose / Main Actions |
+|------|------------------------|
+| `acf_fields` | Discover ACF fields and field groups. |
+| `acf_values` | Read ACF values for posts or users. |
+| `ff_acf_mappings` | Inspect FluentForm post feed ACF mappings. |
+| `ff_smartcodes` | Inspect FluentForm smartcodes for mapping fields. |
+| `acf_post_write` | `update_field`, `delete_field`, `bulk_update` |
+| `acf_user_write` | `update_field`, `delete_field` |
 
----
+Examples:
 
-## Fluent Cart Tools
-
-### `fcart_orders`
-Query orders, detail with items/transactions, refunds.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `list`, `detail`, `by_customer`, `refunds`, `recent_failed` |
-| `order_id` | number | for detail | Order ID |
-| `customer_id` | number | for by_customer | Customer ID |
-| `status` | string | no | `completed`, `pending`, `processing`, `refunded`, `cancelled` |
-| `days` | number | no | 0 = all time |
-| `limit` | number | no | Default 20 |
+```
+acf_fields(action: "fields_by_post_type", post_type: "post")
+acf_values(action: "post_values", post_id: 123)
+acf_post_write(action: "update_field", post_id: 123, field_name: "company_name", field_value: "WPFluent", confirm: true)
+```
 
 ---
 
-### `fcart_products`
-Products with variations, pricing, top sellers.
+## Developer Tools (11)
 
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `list`, `detail`, `variations`, `downloads`, `top_selling` |
-| `product_id` | number | for detail/variations/downloads | Product ID |
-| `days` | number | no | For top_selling, default 30 |
-| `limit` | number | no | Default 25 |
+| Tool | Purpose / Main Actions |
+|------|------------------------|
+| `fluent_hooks` | Search and list hooks across Fluent plugins. |
+| `fluent_tables` | Inspect Fluent database tables, row counts, structure, and orphan records. |
+| `fluent_audit` | Scan plugin source for security and code-quality patterns. |
+| `fluent_config` | Read plugin configuration from `wp_options` with secrets redacted. |
+| `fluent_rest_api` | Call Fluent REST endpoints internally. Non-GET methods require `allow_write: true`. |
+| `fluent_pre_review` | Run manual pre-review checks for any plugin directory. |
+| `fp_pre_review` | Fluent Player pre-review wrapper for free/pro/both variants. |
+| `ff_pre_review` | FluentForm pre-review wrapper for free/pro/both variants. |
+| `fluent_pre_review_baseline` | Manage baseline fingerprints for pre-review findings. |
+| `fp_pre_review_baseline` | Fluent Player baseline wrapper. |
+| `ff_pre_review_baseline` | FluentForm baseline wrapper. |
 
----
+Examples:
 
-### `fcart_customers`
-Customer list, detail, lifetime value, search.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `list`, `detail`, `top_by_value`, `search` |
-| `customer_id` | number | for detail | Customer ID |
-| `search` | string | for search | Name or email |
-| `limit` | number | no | Default 25 |
-
----
-
-### `fcart_subscriptions`
-Subscriptions: active, expiring, failed, by customer.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `list`, `detail`, `expiring_soon`, `failed`, `by_customer` |
-| `subscription_id` | number | for detail | Subscription ID |
-| `customer_id` | number | for by_customer | Customer ID |
-| `status` | string | no | `active`, `cancelled`, `expired`, `pending` |
-| `limit` | number | no | Default 20 |
+```
+fluent_hooks(action: "search", query: "submission")
+fluent_rest_api(action: "call", method: "GET", endpoint: "/fluent-forms/v1/forms")
+ff_pre_review(variant: "both", base: "dev", include_uncommitted: true)
+```
 
 ---
 
-### `fcart_analytics`
-Revenue, daily trends, coupon usage, abandoned carts.
+## Safety Notes
 
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `revenue`, `revenue_by_day`, `coupon_usage`, `abandoned_carts` |
-| `days` | number | no | Default 30 |
-| `limit` | number | no | Default 20 |
-
----
-
-## FluentCRM Tools
-
-### `fcrm_contacts`
-Contacts with tags, lists, notes, search.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `list`, `detail`, `search`, `by_tag`, `by_list`, `notes`, `tags`, `lists` |
-| `contact_id` | number | for detail/notes | Contact ID |
-| `tag_id` | number | for by_tag | Tag ID |
-| `list_id` | number | for by_list | List ID |
-| `search` | string | for search | Name or email |
-| `status` | string | no | `subscribed`, `unsubscribed`, `pending`, `bounced` |
-| `limit` | number | no | Default 25 |
-
----
-
-### `fcrm_campaigns`
-Campaigns with email stats, failed deliveries.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `list`, `detail`, `emails`, `failed_emails`, `stats` |
-| `campaign_id` | number | for detail/emails | Campaign ID |
-| `limit` | number | no | Default 25 |
-
----
-
-### `fcrm_automations`
-Automation funnels, sequences, subscriber progress.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `list`, `detail`, `subscribers`, `metrics` |
-| `funnel_id` | number | for detail/subscribers/metrics | Funnel ID |
-| `limit` | number | no | Default 25 |
-
----
-
-## Fluent SMTP Tools
-
-### `fsmtp_emails`
-Email delivery logs, failed emails, stats.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `recent`, `failed`, `by_to`, `by_subject`, `stats` |
-| `to` | string | for by_to | Recipient email |
-| `subject` | string | for by_subject | Subject search |
-| `days` | number | no | Default 7 |
-| `limit` | number | no | Default 30 |
-
----
-
-## Cross-Plugin Tools
-
-### `fluent_user_360`
-Unified user view across ALL Fluent plugins. The most powerful debugging tool.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `user_id` | number | one required | WordPress user ID |
-| `email` | string | one required | User email |
-
-Returns: WP user info, form submissions, payments, community profile, spaces, posts, cart customer, orders, subscriptions, player email collections.
-
----
-
-### `fluent_integrations_status`
-Health check for all Fluent plugins. No parameters.
-
-Returns: Active plugins with versions, cross-plugin constant detection.
-
----
-
-### `fluent_cart_community_sync`
-Check Cart ↔ Community paywall sync.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `paywalls`, `sync_check`, `product_spaces` |
-| `product_id` | number | for product_spaces | Product ID |
-| `space_id` | number | for sync_check | Space ID |
-| `limit` | number | no | Default 25 |
-
----
-
-### `fluent_revenue_report`
-Combined revenue from FluentForm payments + Fluent Cart.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `days` | number | no | Default 30 |
-
----
-
-### `fluent_license_status`
-Check license status for all pro plugins. No parameters.
-
----
-
-### `fluent_form_to_cart`
-Trace a form submission through to cart order.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `submission_id` | number | one required | FluentForm submission ID |
-| `email` | string | one required | Customer email |
-| `limit` | number | no | Default 10 |
-
----
-
-### `fcom_media`
-Community media archive.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `recent`, `by_user`, `by_type`, `storage_stats` |
-| `user_id` | number | for by_user | User ID |
-| `media_type` | string | for by_type | `image`, `video`, `document` |
-| `limit` | number | no | Default 25 |
-
----
-
-## Developer Tools
-
-### `fluent_hooks`
-Search hooks across all Fluent plugins.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `search`, `by_plugin`, `list_prefixed` |
-| `query` | string | for search | Hook name or keyword |
-| `plugin` | string | for by_plugin | Plugin directory name |
-| `prefix` | string | for list_prefixed | Hook prefix like `fluentform/` |
-
----
-
-### `fluent_tables`
-Database inspector.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | enum | yes | `list`, `structure`, `row_counts`, `orphans` |
-| `table` | string | for structure | Table name without prefix |
-
----
-
-### `fluent_audit`
-Security audit scanner.
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `plugin` | string | yes | Plugin directory name |
-| `check` | enum | yes | `unsanitized_input`, `nonce_check`, `capability_check`, `direct_sql`, `xss_echo`, `all` |
-
----
-
-### `fluent_config`
-Dump plugin configuration from wp_options (secrets redacted).
-
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `plugin` | enum | yes | `fluentform`, `fluent_community`, `fluent_cart`, `fluent_player`, `all` |
+- Read-only SQL is enforced by `wp_db_query`.
+- `wp_cli` blocks destructive commands; use specific write tools for changes.
+- Write-capable tools require `confirm: true` or `allow_write: true`.
+- `wp_eval_unsafe` is full-power PHP execution. Use only on trusted local or staging sites.

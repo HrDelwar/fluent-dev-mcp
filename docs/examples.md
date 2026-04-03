@@ -16,16 +16,16 @@ What's broken?
 **Claude Code with MCP:**
 ```
 1. ff_forms(action: "list", limit: 5)              → picks a form to test with
-2. ff_write(action: "create_submission", form_id: 1706, 
-     response_json: '{"name":"Test","email":"dev@test.com"}')
+2. ff_submission_write(action: "create", form_id: 1706,
+     response_json: '{"name":"Test","email":"dev@test.com"}', confirm: true)
                                                      → creates a submission to trigger notification
 3. ff_logs(action: "by_form", form_id: 1706, component: "notification")
                                                      → sees "failed" — error: "Call to undefined method formatRecipient()"
 4. Reads app/Services/FormBuilder/Notifications/EmailNotification.php
                                                      → finds you renamed formatRecipient() to buildRecipient() but missed one call site on line 89
 5. Fixes line 89
-6. ff_write(action: "create_submission", form_id: 1706, 
-     response_json: '{"name":"Test2","email":"dev@test.com"}')
+6. ff_submission_write(action: "create", form_id: 1706,
+     response_json: '{"name":"Test2","email":"dev@test.com"}', confirm: true)
                                                      → submits again to verify
 7. ff_logs(action: "by_form", form_id: 1706, component: "notification")
                                                      → status: "sent" ✅
@@ -61,7 +61,7 @@ not on renewal. Check the data and help me find the bug.
 4. Fixes CouponApplicator.php
 
 5. Verifies with test data:
-   fcart_write(action: "update_order_status", order_id: 25, status: "pending")
+   fcart_order_write(action: "update_status", order_id: 25, status: "pending", confirm: true)
    → Resets an order for re-testing
 ```
 
@@ -93,7 +93,7 @@ Check what's happening.
 
 5. Fixes line 92
 
-6. fcart_write(action: "update_order_status", order_id: 847, status: "completed")
+6. fcart_order_write(action: "update_status", order_id: 847, status: "completed", confirm: true)
    → Fixes the stuck test orders
 ```
 
@@ -207,15 +207,15 @@ what got stored.
 
 **Claude Code with MCP:**
 ```
-1. ff_write(action: "create_form_with_fields", template: "contact", title: "Test Contact v2")
+1. ff_form_write(action: "create_with_fields", template: "contact", title: "Test Contact v2", confirm: true)
    → Form #1712 created
 
-2. ff_write(action: "create_submission", form_id: 1712,
-     response_json: '{"names":"Alice","email":"alice@test.com","subject":"Bug","message":"Found a bug"}')
-3. ff_write(action: "create_submission", form_id: 1712,
-     response_json: '{"names":"Bob","email":"bob@test.com","subject":"Feature","message":"Need export"}')
-4. ff_write(action: "create_submission", form_id: 1712,
-     response_json: '{"names":"","email":"","subject":"","message":""}')
+2. ff_submission_write(action: "create", form_id: 1712,
+     response_json: '{"names":"Alice","email":"alice@test.com","subject":"Bug","message":"Found a bug"}', confirm: true)
+3. ff_submission_write(action: "create", form_id: 1712,
+     response_json: '{"names":"Bob","email":"bob@test.com","subject":"Feature","message":"Need export"}', confirm: true)
+4. ff_submission_write(action: "create", form_id: 1712,
+     response_json: '{"names":"","email":"","subject":"","message":""}', confirm: true)
    → Empty submission to test validation edge case
 
 5. ff_submissions(action: "list", form_id: 1712)
@@ -238,22 +238,22 @@ community space enrollment. Verify each step.
 
 **Claude Code with MCP:**
 ```
-Step 1: ff_write(action: "create_form_with_fields", template: "payment")
+Step 1: ff_form_write(action: "create_with_fields", template: "payment", confirm: true)
         → Form #1713
 
-Step 2: ff_write(action: "create_submission", form_id: 1713,
-          response_json: '{"names":"Test Dev","email":"dev@test.com","payment_input":"99.00"}')
+Step 2: ff_submission_write(action: "create", form_id: 1713,
+          response_json: '{"names":"Test Dev","email":"dev@test.com","payment_input":"99.00"}', confirm: true)
         → Submission #510
 
-Step 3: ff_pro_write(action: "create_transaction", submission_id: 510,
-          payment_method: "stripe", amount: 99.00, status: "paid")
+Step 3: ff_payment_write(action: "create_transaction", submission_id: 510,
+          payment_method: "stripe", amount: 99.00, status: "paid", confirm: true)
         → Transaction created, submission synced to "paid" ✅
 
-Step 4: ff_pro_write(action: "create_subscription", submission_id: 510,
-          recurring_amount: 99.00, billing_interval: "monthly")
+Step 4: ff_payment_write(action: "create_subscription", submission_id: 510,
+          recurring_amount: 99.00, billing_interval: "monthly", confirm: true)
         → Subscription active ✅
 
-Step 5: fcom_write(action: "add_user_to_space", space_id: 3, user_id: 1)
+Step 5: fcom_member_write(action: "add_to_space", space_id: 3, user_id: 1, confirm: true)
         → Enrolled in course ✅
 
 Step 6: fluent_user_360(user_id: 1)
@@ -341,9 +341,9 @@ Delete the test forms and submissions I created today.
 ```
 
 ```
-ff_write(action: "delete_submission", submission_id: 510)
-ff_write(action: "delete_submission", submission_id: 505)
-ff_write(action: "reset_form_analytics", form_id: 1712)
+ff_submission_write(action: "delete", submission_id: 510, confirm: true)
+ff_submission_write(action: "delete", submission_id: 505, confirm: true)
+ff_meta_write(action: "reset_analytics", form_id: 1712, confirm: true)
 ```
 
 ---

@@ -1,10 +1,24 @@
-# fluent-dev-mcp — Setup Guide
+# fluent-dev-mcp — Team Setup Guide
 
-MCP server that gives Claude Code direct access to WordPress + Fluent plugin ecosystem (database, WP-CLI, error logs, write operations).
+Internal MCP server that gives Claude Code direct access to a local WordPress + Fluent plugin development environment: database queries, WP-CLI, error logs, PHP evaluation, pre-review checks, and write operations.
 
-**52 tools, 65+ actions** across FluentForm, Fluent Community, Fluent Cart, Fluent Player, FluentCRM, Fluent SMTP.
+**74 tools, 65+ actions** across WordPress core, FluentForm, Fluent Community, Fluent Cart, Fluent Player, FluentCRM, Fluent SMTP, ACF, and developer workflows.
 
 ---
+
+## Sharing This Repository
+
+Share this project with the team through a public or private GitHub repository. Each teammate should clone the repo, install dependencies locally, and create their own machine-specific configuration.
+
+Publish this folder to your GitHub repository, then teammates can install it with:
+
+```bash
+git clone <your-repo-url> fluent-dev-mcp
+cd fluent-dev-mcp
+npm install
+```
+
+Do not commit `.env`, `config.json`, `node_modules/`, credentials, or machine-specific paths.
 
 ## Requirements
 
@@ -16,19 +30,19 @@ MCP server that gives Claude Code direct access to WordPress + Fluent plugin eco
 | WordPress site accessible locally | `wp option get siteurl --path=/your/wp` |
 | Fluent plugins installed | `wp plugin list --path=/your/wp` |
 
----
-
-## Quick Setup (5 minutes)
+## Quick Setup
 
 ### 1. Clone & Install
 
 ```bash
-git clone <repo-url> fluent-dev-mcp
+git clone <your-repo-url> fluent-dev-mcp
 cd fluent-dev-mcp
 npm install
 ```
 
-### 2. Configure Your Local Paths
+If the folder name is different after cloning, use that folder path in all examples below.
+
+### 2. Configure Local Paths
 
 Copy the example env file and edit it:
 
@@ -57,10 +71,12 @@ WP_CLI_PATH=/usr/local/bin/wp
 
 > **Tip:** Run `which wp` to find your WP-CLI path.
 
-### 3. Test the Server
+Do not reuse another teammate's `.env`; these paths must match your own machine.
+
+### 3. Test The Server
 
 ```bash
-node server.js
+npm start
 ```
 
 If it starts without errors, press `Ctrl+C` to stop.
@@ -69,7 +85,7 @@ If it starts without errors, press `Ctrl+C` to stop.
 
 **Option A — Project-level** (recommended):
 
-Create `.mcp.json` in your project root (where you run `claude`):
+Create `.mcp.json` in the WordPress/plugin project root where you run `claude`:
 
 ```json
 {
@@ -77,7 +93,7 @@ Create `.mcp.json` in your project root (where you run `claude`):
     "fluent-dev": {
       "type": "stdio",
       "command": "node",
-      "args": ["/full/path/to/fluent-dev-mcp/server.js"]
+      "args": ["/absolute/path/to/fluent-dev-mcp/server.js"]
     }
   }
 }
@@ -86,7 +102,7 @@ Create `.mcp.json` in your project root (where you run `claude`):
 **Option B — Global** (available in all projects):
 
 ```bash
-claude mcp add fluent-dev node /full/path/to/fluent-dev-mcp/server.js
+claude mcp add fluent-dev node /absolute/path/to/fluent-dev-mcp/server.js
 ```
 
 **Option C — With CLI args** (override .env per project):
@@ -98,7 +114,7 @@ claude mcp add fluent-dev node /full/path/to/fluent-dev-mcp/server.js
       "type": "stdio",
       "command": "node",
       "args": [
-        "/full/path/to/fluent-dev-mcp/server.js",
+        "/absolute/path/to/fluent-dev-mcp/server.js",
         "--wp-path=/var/www/staging",
         "--plugins-path=/var/www/staging/wp-content/plugins"
       ]
@@ -122,6 +138,23 @@ Show me all FluentForm forms
 ```
 
 If it calls `ff_forms` and returns your forms — you're set.
+
+### 7. Team Sanity Check
+
+Run these checks before reporting setup issues:
+
+```bash
+node --version
+wp --version
+wp option get siteurl --path=/your/wp
+npm run test:pre-review-smoke
+```
+
+Then ask Claude Code:
+
+```
+Show active WordPress site info
+```
 
 ---
 
@@ -182,7 +215,7 @@ In `.mcp.json`, pass `--site=` to start on a specific site:
     "fluent-dev": {
       "type": "stdio",
       "command": "node",
-      "args": ["/path/to/fluent-dev-mcp/server.js", "--site=staging"]
+      "args": ["/absolute/path/to/fluent-dev-mcp/server.js", "--site=staging"]
     }
   }
 }
@@ -206,31 +239,36 @@ Settings resolve in this order (first wins):
 
 ## Available Tools
 
-### Read Tools (42)
+### Read Tools (54)
 
 | Module | Tools |
 |--------|-------|
-| **Core** (7) | `wp_cli`, `wp_db_query`, `wp_error_log`, `wp_cron`, `wp_site_info`, `wp_plugin_info`, `wp_switch_site` |
-| **FluentForm** (6) | `ff_forms`, `ff_submissions`, `ff_payments`, `ff_integrations`, `ff_analytics`, `ff_logs` |
+| **Core** (8) | `wp_cli`, `wp_db_query`, `wp_error_log`, `wp_cron`, `wp_site_info`, `wp_plugin_info`, `wp_switch_site`, `wp_eval` |
+| **FluentForm** (8) | `ff_forms`, `ff_submissions`, `ff_payments`, `ff_integrations`, `ff_analytics`, `ff_logs`, `ff_permissions`, `ff_security` |
 | **Community** (5) | `fcom_spaces`, `fcom_feeds`, `fcom_members`, `fcom_courses`, `fcom_notifications` |
 | **Player** (2) | `fp_media`, `fp_analytics` |
 | **Cart** (5) | `fcart_orders`, `fcart_products`, `fcart_customers`, `fcart_subscriptions`, `fcart_analytics` |
 | **CRM** (3) | `fcrm_contacts`, `fcrm_campaigns`, `fcrm_automations` |
 | **SMTP** (1) | `fsmtp_emails` |
 | **Cross-plugin** (7) | `fluent_user_360`, `fluent_integrations_status`, `fluent_cart_community_sync`, `fluent_revenue_report`, `fluent_license_status`, `fluent_form_to_cart`, `fcom_media` |
-| **Developer** (4) | `fluent_hooks`, `fluent_tables`, `fluent_audit`, `fluent_config` |
+| **ACF** (4) | `acf_fields`, `acf_values`, `ff_acf_mappings`, `ff_smartcodes` |
+| **Developer** (11) | `fluent_hooks`, `fluent_tables`, `fluent_audit`, `fluent_config`, `fluent_rest_api`, `fluent_pre_review`, `fp_pre_review`, `ff_pre_review`, `fluent_pre_review_baseline`, `fp_pre_review_baseline`, `ff_pre_review_baseline` |
 
-### Write Tools (5 tools, 36 actions)
+### Write-Capable Tools (20)
 
 | Tool | Actions |
 |------|---------|
-| **ff_write** (14) | create_form, create_form_with_fields, update_form_title, update_form_fields, duplicate_form, create_submission, update_submission_status, update_submission_response, delete_submission, update_form_meta, add_form_notification, add_form_confirmation, reset_form_analytics, update_scheduled_action |
-| **ff_pro_write** (5) | create_transaction, update_transaction_status, create_subscription, update_subscription_status, add_integration_feed |
-| **fp_write** (8) | create_media, update_media_source, update_meta, delete_meta, create_preset, add_layer, create_email_collection, clear_visits |
-| **fcart_write** (4) | update_order_status, add_order_note, update_product_stock, update_customer_status |
-| **fcom_write** (5) | update_post_status, delete_post, add_user_to_space, remove_user_from_space, update_space_status |
+| **Core** | `wp_error_log_write`, `wp_eval_unsafe` |
+| **FluentForm** | `ff_form_write`, `ff_submission_write`, `ff_notification_write`, `ff_post_feed_write`, `ff_payment_write`, `ff_integration_write`, `ff_meta_write` |
+| **Fluent Player** | `fp_media_write`, `fp_analytics_write` |
+| **Fluent Cart** | `fcart_order_write`, `fcart_product_write`, `fcart_customer_write` |
+| **fcom_post_create** | create feed post with optional media embed (YouTube, Vimeo, etc.) |
+| **fcom_post_write** (2) | update_status, delete |
+| **fcom_space_write** (1) | update_status |
+| **fcom_member_write** (2) | add_to_space, remove_from_space |
+| **ACF** | `acf_post_write`, `acf_user_write` |
 
-> All write tools require `confirm: true`. Claude Code will also prompt you before execution.
+> Write-capable tools require `confirm: true` or a similarly explicit write flag. `wp_eval_unsafe` runs unrestricted PHP and should be limited to trusted local/staging sites.
 
 ---
 
@@ -264,7 +302,7 @@ fluent-dev-mcp/
 ├── .env.example           ← Copy to .env, set your paths
 ├── config.example.json    ← Copy to config.json for multi-site (optional)
 ├── CLAUDE.md              ← Guidance for Claude Code
-├── SETUP.md               ← This file
+├── docs/setup.md          ← This file
 ├── .gitignore             ← Ignores node_modules, .env, config.json
 └── lib/
     ├── wp.js              ← Shared helpers, config loading, security
@@ -277,5 +315,5 @@ fluent-dev-mcp/
     ├── smtp/index.js
     ├── cross/index.js     ← Cross-plugin + license + media tools
     ├── dev/index.js       ← Developer/debugging tools
-    └── write/index.js     ← All write operations
+    └── */write/           ← Feature-specific write operations
 ```

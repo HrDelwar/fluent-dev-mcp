@@ -1,136 +1,116 @@
 # Architecture
 
-## How It Works
+## Runtime Flow
 
 ```
-Claude Code ←→ MCP Protocol (stdio) ←→ fluent-dev-mcp ←→ WP-CLI / MySQL
+Claude Code <-> MCP stdio <-> fluent-dev-mcp <-> WP-CLI / WordPress / MySQL
 ```
 
-1. Claude Code sends a tool call via MCP stdio transport
-2. `server.js` routes it to the appropriate tool handler
-3. The handler builds a SQL query or WP-CLI command
-4. `wpCli()` or `dbQuery()` executes it via `execSync`
-5. Result is returned to Claude Code as text
+1. Claude Code sends an MCP tool call over stdio.
+2. `server.js` creates the MCP server and registers module groups.
+3. A module handler validates input with `zod`.
+4. The handler calls helpers from `lib/wp.js` or `lib/shared.js`.
+5. WordPress data is read or changed through WP-CLI, SQL, or PHP evaluation.
+6. Tool output is returned as text via `ok()` or `err()`.
 
-## File Structure
-
-```
-server.js                  ← Registers all modules, starts MCP server
-lib/
-├── wp.js                  ← Config loading, helpers, security functions
-├── core/index.js          ← WordPress core tools (7) — includes wp_switch_site
-├── fluentform/index.js    ← FluentForm read tools (6)
-├── community/index.js     ← Fluent Community read tools (5)
-├── player/index.js        ← Fluent Player read tools (2)
-├── cart/index.js          ← Fluent Cart read tools (5)
-├── crm/index.js           ← FluentCRM read tools (3)
-├── smtp/index.js          ← Fluent SMTP read tools (1)
-├── cross/index.js         ← Cross-plugin tools (7)
-├── dev/index.js           ← Developer tools (4)
-└── write/index.js         ← Write operations for all plugins (5 tools, 36 actions)
-```
-
-## Config Loading
-
-`lib/wp.js` loads configuration in priority order:
+## Module Layout
 
 ```
-CLI args (--wp-path=...)  →  env vars  →  .env file  →  config.json  →  defaults
+server.js                  Entry point and module registration
+lib/wp.js                  Config loading, active site state, WP-CLI, SQL, escaping
+lib/shared.js              Shared write helpers
+lib/core/                  WordPress core, logs, cron, DB, PHP eval
+lib/fluentform/            FluentForm read tools
+lib/fluentform/write/      FluentForm write tools
+lib/community/             Fluent Community read tools
+lib/community/write/       Fluent Community write tools
+lib/player/                Fluent Player read tools
+lib/player/write/          Fluent Player write tools
+lib/cart/                  Fluent Cart read tools
+lib/cart/write/            Fluent Cart write tools
+lib/crm/                   FluentCRM tools
+lib/smtp/                  Fluent SMTP tools
+lib/cross/                 Cross-plugin reporting and tracing
+lib/acf/                   ACF and FluentForm ACF mapping tools
+lib/acf/write/             ACF post/user write tools
+lib/dev/                   Audits, REST API, tables, hooks, pre-review
+scripts/                   Smoke tests and local utilities
+docs/                      Team setup, reference, examples
 ```
 
-## Multi-Site Switching
+## Tool Registration
 
-When `config.json` defines multiple sites, the server maintains a switchable active site:
+The server currently registers 74 tools:
+
+| Area | Count | Examples |
+|------|-------|----------|
+| Core | 10 | `wp_cli`, `wp_db_query`, `wp_eval`, `wp_eval_unsafe` |
+| FluentForm | 15 | `ff_forms`, `ff_security`, `ff_form_write`, `ff_payment_write` |
+| Community | 9 | `fcom_spaces`, `fcom_post_create`, `fcom_member_write` |
+| Player | 4 | `fp_media`, `fp_analytics`, `fp_media_write` |
+| Cart | 8 | `fcart_orders`, `fcart_subscriptions`, `fcart_order_write` |
+| CRM | 3 | `fcrm_contacts`, `fcrm_campaigns`, `fcrm_automations` |
+| SMTP | 1 | `fsmtp_emails` |
+| Cross-plugin | 7 | `fluent_user_360`, `fluent_revenue_report`, `fcom_media` |
+| ACF | 6 | `acf_fields`, `acf_values`, `acf_post_write` |
+| Developer | 11 | `fluent_rest_api`, `fluent_pre_review`, `ff_pre_review` |
+
+New tools are added by creating a module function that calls `server.tool(...)`, exporting `register(server)`, and wiring that register function into the relevant `index.js` and `server.js`.
+
+## Configuration
+
+`lib/wp.js` resolves configuration in this order:
 
 ```
-wp_switch_site(site: "testing")  →  all tools now query the testing site
-wp_switch_site(site: "fresh")    →  back to fresh
+CLI args -> environment variables -> .env -> config.json -> defaults
 ```
 
-How it works:
-- Each site has its own `wpPath`, `pluginsPath`, and cached `tablePrefix`
-- `wpCli()`, `dbQuery()`, `t()`, `getWpPath()` all read from the active site
-- Table prefix cache resets on switch (re-detected from the new site)
-- `wp_site_info` shows all available sites and which is active
+Use `.env` for a single local site. Use `config.json` for multiple sites and switch mid-session with:
 
-Without `config.json`, a single "default" site is created from `.env` values. Site switching is unavailable but everything else works normally.
-
-## Adding a New Tool
-
-1. Choose the module (`lib/fluentform/`, `lib/cart/`, etc.)
-2. Add a `server.tool()` call inside the register function:
-
-```javascript
-server.tool(
-  "tool_name",                        // MCP tool name
-  "Human description of what it does", // Shown to Claude
-  {
-    action: z.enum(["action1", "action2"]),  // Zod schema for input
-    param: z.string().optional(),
-  },
-  async ({ action, param }) => {      // Handler
-    switch (action) {
-      case "action1":
-        return ok(dbQuery(`SELECT ...`));
-      case "action2":
-        return ok(dbQuery(`SELECT ...`));
-      default:
-        return err(`Unknown action: ${action}`);
-    }
-  }
-);
+```
+wp_switch_site(site: "testing")
 ```
 
-3. Register the new module in `server.js` if it's a new file.
+Site-specific values include `wpPath`, `pluginsPath`, `wpCliPath`, `phpPath`, and a cached table prefix.
+
+## Data Access
+
+- `wpCli(command)` runs WP-CLI against the active site.
+- `dbQuery(sql)` executes SQL through `wp db query`.
+- `dbQuerySafe(sql)` allows only read-only `SELECT`, `SHOW`, `DESCRIBE`, and `EXPLAIN` queries without semicolons.
+- `t("table_name")` prepends the active WordPress table prefix. Never hardcode `wp_`.
+- `wp_eval` runs read-only PHP expressions with a dangerous-function blocklist.
+- `wp_eval_unsafe` runs unrestricted PHP and requires `confirm: true`.
 
 ## Security Model
 
-### SQL Injection Prevention
-- `escSql(value)` — Escapes `'`, `"`, `\`, null bytes, control characters
-- `safeInt(value)` — Validates and clamps integers
-- `safeIdentifier(value)` — Strips non-alphanumeric characters
-- `safeDate(value)` — Validates YYYY-MM-DD format
-- `dbQuerySafe(sql)` — Rejects semicolons and non-SELECT queries
+Inputs should use the existing helpers:
 
-### Command Injection Prevention
-- `escShellArg(value)` — Wraps in single quotes with proper escaping
-- WP-CLI blocklist prevents destructive commands
-- Plugin names sanitized via `safeIdentifier()`
+- `escSql()` for SQL values.
+- `escShellArg()` for shell arguments.
+- `safeInt()`, `safeIdentifier()`, and `safeDate()` for normalization.
+- `requireConfirm()` for write-capable tools.
 
-### Write Safety
-- All write tools require `confirm: true` parameter
-- Claude Code's permission system prompts user before execution
-- Write queries use `dbQuery()` (no additional read-only check)
+`wp_cli` blocks destructive commands such as `eval`, `db drop`, plugin/theme mutation, user mutation, post mutation, and `search-replace`. Internal tools may still call WP-CLI eval for controlled behavior.
 
-## Table Prefix Handling
-
-Never hardcode `wp_`. Always use:
-
-```javascript
-import { t } from "../wp.js";
-
-// t("fluentform_forms") → "wp_fluentform_forms"
-dbQuery(`SELECT * FROM ${t("fluentform_forms")}`);
-```
-
-The prefix is fetched once via `wp db prefix` and cached for the session.
+Write-capable tools require `confirm: true` or an explicit write flag such as `allow_write: true` for `fluent_rest_api`. Treat `wp_eval_unsafe` as full WordPress/PHP access and limit it to trusted local or staging sites.
 
 ## Error Handling
 
-- `ok(text)` — Return success response
-- `err(text)` — Return error response with `isError: true`
-- `safeSection(label, fn)` — Wraps a query in try/catch, labels failures
-- Global `uncaughtException` / `unhandledRejection` handlers prevent server crash
-- WP-CLI PHP deprecation warnings are stripped via `stripNoise()`
+- `ok(text)` returns a successful MCP response.
+- `err(text)` returns an MCP error response.
+- `safeSection(label, fn)` isolates failures inside multi-section reports.
+- Global `uncaughtException` and `unhandledRejection` handlers prevent the MCP server from crashing on individual tool failures.
+- WP-CLI PHP deprecation, warning, and notice noise is stripped before returning output.
 
-## Database Table Map
+## Table Prefixes
 
-| Plugin | Prefix | Tables |
-|--------|--------|--------|
-| FluentForm | `fluentform_` | forms, form_meta, form_analytics, submissions, submission_meta, entry_details, logs, order_items, subscriptions, transactions |
-| FluentForm | `ff_` | scheduled_actions |
-| Fluent Community | `fcom_` | spaces, space_user, posts, post_reactions, post_comments, terms, term_feed, notifications, notification_users, user_activities, xprofile, media_archive, meta |
-| Fluent Cart | `fct_` | orders, order_addresses, order_items, order_meta, order_tax_rate, order_operations, order_download_permissions, order_transactions, product_details, product_meta, product_variations, product_downloads, customers, customer_addresses, customer_meta, coupons, applied_coupons, atts_groups, atts_relations, atts_terms, shipping_classes, shipping_methods, shipping_zones, tax_classes, tax_rates, carts, labels, label_relationships, meta, activity, subscriptions, subscription_meta, scheduled_actions, webhook_logger, retention_snapshots |
-| Fluent Player | `flp_` | email_collections, visits |
-| FluentCRM | `fc_` | subscribers, subscriber_meta, subscriber_pivot, subscriber_notes, campaigns, campaign_emails, campaign_url_metrics, lists, tags, terms, term_relations, meta, url_stores, funnels, funnel_sequences, funnel_subscribers, funnel_metrics, event_tracking, activity_logs, companies |
-| Fluent SMTP | `fsmpt_` | email_logs |
+| Plugin | Prefix | Common Tables |
+|--------|--------|---------------|
+| WordPress | active site prefix | `posts`, `postmeta`, `users`, `usermeta`, `options` |
+| FluentForm | `fluentform_` | `forms`, `form_meta`, `submissions`, `transactions`, `subscriptions`, `logs` |
+| Fluent Community | `fcom_` | `spaces`, `space_user`, `posts`, `notifications`, `media_archive` |
+| Fluent Cart | `fct_` | `orders`, `order_items`, `customers`, `products`, `subscriptions`, `carts` |
+| Fluent Player | `flp_` | `visits`, `email_collections` |
+| FluentCRM | `fc_` | `subscribers`, `campaigns`, `funnels`, `lists`, `tags` |
+| Fluent SMTP | `fsmpt_` | `email_logs` |

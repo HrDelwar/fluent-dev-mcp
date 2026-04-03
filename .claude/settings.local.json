@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__fluent-dev__fp_media",
+      "mcp__fluent-dev__wp_db_query",
+      "mcp__fluent-dev__fp_analytics"
+    ]
+  },
+  "enableAllProjectMcpServers": true,
+  "enabledMcpjsonServers": [
+    "fluent-dev"
+  ]
+}
