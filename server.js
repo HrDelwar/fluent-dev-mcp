@@ -9,6 +9,7 @@ import { registerPlayerWriteTools } from "./lib/player/write/index.js";
 import { registerCartTools } from "./lib/cart/index.js";
 import { registerCartWriteTools } from "./lib/cart/write/index.js";
 import { registerCrmTools } from "./lib/crm/index.js";
+import { registerCrmWriteTools } from "./lib/crm/write/index.js";
 import { registerSmtpTools } from "./lib/smtp/index.js";
 import { registerCrossTools } from "./lib/cross/index.js";
 import { registerDevTools } from "./lib/dev/index.js";
@@ -43,5 +44,6 @@ registerCommunityWriteTools(server);
 registerPlayerWriteTools(server);
 registerCartWriteTools(server);
 registerAcfWriteTools(server);
+registerCrmWriteTools(server);
 
 await startServer(server);
